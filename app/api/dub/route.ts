@@ -4,8 +4,9 @@ import { promisify } from 'util';
 import fs from 'fs';
 import path from 'path';
 
-const execAsync = promisify(exec);
+export const maxDuration = 300;
 
+const execAsync = promisify(exec);
 const TEMP_DIR = path.join(process.cwd(), 'temp');
 const OUTPUT_DIR = path.join(process.cwd(), 'public', 'dubbed');
 
@@ -14,14 +15,17 @@ function ensureDirs() {
 }
 
 async function downloadVideo(url: string, outputPath: string) {
-  await execAsync(`yt-dlp -f "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]" -o "${outputPath}" "${url}"`);
+  const ytDlp = process.platform === 'win32'
+    ? `"C:\\Users\\swanti\\AppData\\Roaming\\Python\\Python314\\Scripts\\yt-dlp.exe"`
+    : 'yt-dlp';
+  await execAsync(`${ytDlp} -f "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]" -o "${outputPath}" "${url}"`);
 }
 
 async function extractAudio(videoPath: string, audioPath: string) {
   await execAsync(`ffmpeg -i "${videoPath}" -vn -acodec pcm_s16le -ar 16000 -ac 1 "${audioPath}" -y`);
 }
 
-async function transcribeWithTimestamps(audioPath: string, apiKey: string) {
+async function transcribeChunk(audioPath: string, apiKey: string) {
   const formData = new FormData();
   const audioBuffer = fs.readFileSync(audioPath);
   const audioBlob = new Blob([audioBuffer], { type: 'audio/wav' });
@@ -35,9 +39,38 @@ async function transcribeWithTimestamps(audioPath: string, apiKey: string) {
     headers: { 'Authorization': `Bearer ${apiKey}` },
     body: formData,
   });
-
   if (!res.ok) throw new Error(`Whisper failed: ${res.status}`);
   return res.json();
+}
+
+async function transcribeWithTimestamps(audioPath: string, apiKey: string) {
+  const stats = fs.statSync(audioPath);
+  const fileSizeMB = stats.size / (1024 * 1024);
+
+  if (fileSizeMB < 24) return transcribeChunk(audioPath, apiKey);
+
+  console.log(`[Dub] Audio is ${fileSizeMB.toFixed(1)}MB — splitting into chunks...`);
+  const chunkDir = path.join(path.dirname(audioPath), 'chunks_' + Date.now());
+  fs.mkdirSync(chunkDir, { recursive: true });
+  await execAsync(`ffmpeg -i "${audioPath}" -f segment -segment_time 600 -c copy "${path.join(chunkDir, 'chunk_%03d.wav')}" -y`);
+
+  const chunkFiles = fs.readdirSync(chunkDir).filter(f => f.endsWith('.wav')).sort().map(f => path.join(chunkDir, f));
+  const allSegments: any[] = [];
+  let timeOffset = 0;
+
+  for (const chunk of chunkFiles) {
+    const result = await transcribeChunk(chunk, apiKey);
+    const segs = (result.segments || []).map((s: any) => ({
+      ...s,
+      start: s.start + timeOffset,
+      end: s.end + timeOffset,
+    }));
+    allSegments.push(...segs);
+    timeOffset += result.duration || 600;
+  }
+
+  fs.rmSync(chunkDir, { recursive: true, force: true });
+  return { segments: allSegments, duration: timeOffset };
 }
 
 async function translateSegment(text: string, apiKey: string): Promise<string> {
@@ -57,71 +90,113 @@ async function translateSegment(text: string, apiKey: string): Promise<string> {
   return data.choices[0].message.content.trim();
 }
 
-async function synthesizeSegment(text: string, outputPath: string, coquiUrl?: string, openaiKey?: string) {
-  if (coquiUrl) {
-    // Use Coqui for voice cloning
-    const res = await fetch(`${coquiUrl}/synthesize`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, language: 'en' }),
-      signal: AbortSignal.timeout(60000),
-    });
-    if (res.ok) {
-      const buffer = await res.arrayBuffer();
-      fs.writeFileSync(outputPath, Buffer.from(buffer));
-      return;
+async function synthesizeSegment(text: string, outputPath: string, mmsUrl?: string, openaiKey?: string) {
+  // Truncate to safe TTS limit (4096 chars for OpenAI, shorter for MMS)
+  const safeText = text.slice(0, 400).trim();
+
+  if (mmsUrl) {
+    try {
+      const res = await fetch(`${mmsUrl}/synthesize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: safeText }),
+        signal: AbortSignal.timeout(60000),
+      });
+      if (res.ok) {
+        fs.writeFileSync(outputPath, Buffer.from(await res.arrayBuffer()));
+        return;
+      }
+    } catch (e: any) {
+      console.warn('[Dub] MMS TTS failed:', e.message);
     }
   }
-  // Fallback to OpenAI TTS
+
   if (openaiKey) {
     const res = await fetch('https://api.openai.com/v1/audio/speech', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${openaiKey}` },
-      body: JSON.stringify({ model: 'tts-1', voice: 'onyx', input: text, response_format: 'wav', speed: 0.85 }),
+      body: JSON.stringify({ model: 'tts-1', voice: 'onyx', input: safeText, response_format: 'wav', speed: 0.85 }),
+      signal: AbortSignal.timeout(30000),
     });
     if (res.ok) {
-      const buffer = await res.arrayBuffer();
-      fs.writeFileSync(outputPath, Buffer.from(buffer));
+      fs.writeFileSync(outputPath, Buffer.from(await res.arrayBuffer()));
       return;
     }
+    const err = await res.json().catch(() => ({}));
+    throw new Error(`OpenAI TTS failed: ${res.status} — ${err?.error?.message ?? ''}`);
   }
+
   throw new Error('No TTS engine available');
 }
 
 async function buildDubbedAudio(segments: any[], tempDir: string, totalDuration: number): Promise<string> {
-  // Create a silent base track
-  const silentPath = path.join(tempDir, 'silent.wav');
-  await execAsync(`ffmpeg -f lavfi -i anullsrc=r=24000:cl=mono -t ${totalDuration} "${silentPath}" -y`);
+  // Use a concat list file approach — much simpler and no command length limit
+  // Strategy: place each segment at its timestamp by creating a full-length track per segment
+  // then mix them all using a concat list
 
-  // Build ffmpeg filter to overlay each segment at the right timestamp
-  const inputs = [`-i "${silentPath}"`];
-  const filterParts: string[] = [];
-  let prevLabel = '0:a';
+  const dubbedAudioPath = path.join(tempDir, 'dubbed_audio.wav');
+  const sampleRate = 24000;
+  const totalSamples = Math.ceil(totalDuration * sampleRate);
 
+  // Build dubbed audio using Node.js Buffer directly — no ffmpeg command length limits
+  // Create a silent buffer for the full duration
+  const silenceBuffer = Buffer.alloc(totalSamples * 2, 0); // 16-bit PCM = 2 bytes per sample
+
+  // For each segment, read the WAV and place it at the right position
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i];
     const segPath = path.join(tempDir, `seg_${i}.wav`);
     if (!fs.existsSync(segPath)) continue;
 
-    inputs.push(`-i "${segPath}"`);
-    const inputIdx = i + 1;
-    const outLabel = `mix${i}`;
-    filterParts.push(`[${prevLabel}][${inputIdx}:a]adelay=${Math.round(seg.start * 1000)}|${Math.round(seg.start * 1000)},amix=inputs=2:duration=longest[${outLabel}]`);
-    prevLabel = outLabel;
+    try {
+      const segBuffer = fs.readFileSync(segPath);
+      // Skip WAV header (44 bytes) and get PCM data
+      const pcmData = segBuffer.slice(44);
+      const startSample = Math.floor(seg.start * sampleRate);
+      const startByte = startSample * 2;
+
+      // Copy segment PCM into the silence buffer at the right position
+      const copyLen = Math.min(pcmData.length, silenceBuffer.length - startByte);
+      if (copyLen > 0 && startByte < silenceBuffer.length) {
+        pcmData.copy(silenceBuffer, startByte, 0, copyLen);
+      }
+    } catch (e: any) {
+      console.warn(`[Dub] Skipping segment ${i}:`, e.message);
+    }
   }
 
-  const dubbedAudioPath = path.join(tempDir, 'dubbed_audio.wav');
-  const filterComplex = filterParts.join(';');
-  const cmd = `ffmpeg ${inputs.join(' ')} -filter_complex "${filterComplex}" -map "[${prevLabel}]" "${dubbedAudioPath}" -y`;
-  await execAsync(cmd);
+  // Write as WAV file with proper header
+  const wavHeader = createWavHeader(silenceBuffer.length, sampleRate, 1, 16);
+  fs.writeFileSync(dubbedAudioPath, Buffer.concat([wavHeader, silenceBuffer]));
+
+  console.log(`[Dub] Built dubbed audio: ${(silenceBuffer.length / 1024 / 1024).toFixed(1)}MB`);
   return dubbedAudioPath;
 }
 
+function createWavHeader(dataLength: number, sampleRate: number, channels: number, bitDepth: number): Buffer {
+  const header = Buffer.alloc(44);
+  const byteRate = sampleRate * channels * (bitDepth / 8);
+  const blockAlign = channels * (bitDepth / 8);
+
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + dataLength, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);          // PCM chunk size
+  header.writeUInt16LE(1, 20);           // PCM format
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitDepth, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(dataLength, 40);
+
+  return header;
+}
+
 async function mergeVideoAudio(videoPath: string, audioPath: string, outputPath: string) {
-  // Mix original video (muted) with dubbed audio
-  await execAsync(
-    `ffmpeg -i "${videoPath}" -i "${audioPath}" -c:v copy -map 0:v:0 -map 1:a:0 -shortest "${outputPath}" -y`
-  );
+  await execAsync(`ffmpeg -i "${videoPath}" -i "${audioPath}" -c:v copy -map 0:v:0 -map 1:a:0 -shortest "${outputPath}" -y`);
 }
 
 export async function POST(request: Request) {
@@ -133,54 +208,43 @@ export async function POST(request: Request) {
     if (!youtubeUrl) return NextResponse.json({ error: 'YouTube URL required' }, { status: 400 });
 
     const openaiKey = process.env.OPENAI_API_KEY;
-    const coquiUrl = process.env.COQUI_TTS_URL;
-
+    const mmsUrl = process.env.MMS_TTS_URL;
     if (!openaiKey) return NextResponse.json({ error: 'Missing OPENAI_API_KEY' }, { status: 500 });
 
-    const videoPath   = path.join(TEMP_DIR, `video_${timestamp}.mp4`);
-    const audioPath   = path.join(TEMP_DIR, `audio_${timestamp}.wav`);
-    const outputPath  = path.join(OUTPUT_DIR, `dubbed_${timestamp}.mp4`);
-    const segTempDir  = path.join(TEMP_DIR, `segs_${timestamp}`);
+    const videoPath  = path.join(TEMP_DIR, `video_${timestamp}.mp4`);
+    const audioPath  = path.join(TEMP_DIR, `audio_${timestamp}.wav`);
+    const outputPath = path.join(OUTPUT_DIR, `dubbed_${timestamp}.mp4`);
+    const segTempDir = path.join(TEMP_DIR, `segs_${timestamp}`);
     fs.mkdirSync(segTempDir, { recursive: true });
 
-    // Step 1: Download video
     console.log('[Dub] Downloading video...');
     await downloadVideo(youtubeUrl, videoPath);
 
-    // Step 2: Extract audio
     console.log('[Dub] Extracting audio...');
     await extractAudio(videoPath, audioPath);
 
-    // Step 3: Transcribe with timestamps
     console.log('[Dub] Transcribing...');
     const transcription = await transcribeWithTimestamps(audioPath, openaiKey);
     const segments = transcription.segments || [];
     const totalDuration = transcription.duration || 60;
-
     console.log(`[Dub] Got ${segments.length} segments, duration: ${totalDuration}s`);
 
-    // Step 4 & 5: Translate and synthesize each segment
     const processedSegments = [];
     for (let i = 0; i < segments.length; i++) {
       const seg = segments[i];
       console.log(`[Dub] Segment ${i + 1}/${segments.length}: "${seg.text.substring(0, 40)}..."`);
-
       const kikuyu = await translateSegment(seg.text, openaiKey);
       const segAudioPath = path.join(segTempDir, `seg_${i}.wav`);
-      await synthesizeSegment(kikuyu, segAudioPath, coquiUrl, openaiKey);
-
-      processedSegments.push({ ...seg, kikuyu, audioPath: segAudioPath });
+      await synthesizeSegment(kikuyu, segAudioPath, mmsUrl, openaiKey);
+      processedSegments.push({ ...seg, kikuyu });
     }
 
-    // Step 6: Build dubbed audio track
     console.log('[Dub] Building dubbed audio track...');
     const dubbedAudioPath = await buildDubbedAudio(processedSegments, segTempDir, totalDuration);
 
-    // Step 7: Merge with video
     console.log('[Dub] Merging with video...');
     await mergeVideoAudio(videoPath, dubbedAudioPath, outputPath);
 
-    // Cleanup temp files
     fs.unlinkSync(videoPath);
     fs.unlinkSync(audioPath);
     fs.rmSync(segTempDir, { recursive: true, force: true });
@@ -201,7 +265,6 @@ export async function POST(request: Request) {
 
   } catch (error: any) {
     console.error('[Dub]', error.message);
-    // Cleanup on error
     try { fs.rmSync(path.join(TEMP_DIR, `segs_${timestamp}`), { recursive: true, force: true }); } catch {}
     return NextResponse.json({ error: error.message || 'Dubbing failed' }, { status: 500 });
   }
