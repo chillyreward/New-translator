@@ -1,17 +1,15 @@
 "use client";
 
 import { useState, useRef, useCallback } from "react";
-import Link from "next/link";
 import {
   Mic, MicOff, Copy, Share2, Bookmark,
-  Volume2, History, Loader2, AlertCircle, CheckCircle2, Youtube, Film,
+  Volume2, Loader2, AlertCircle, CheckCircle2, Youtube, Film, ArrowRight, X,
 } from "lucide-react";
-import { Card } from "./Card";
-import { Button } from "./Button";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const SOURCE_LANGUAGES = ["Auto-detect", "English", "Kiswahili"];
+const SUGGESTIONS = ["How are you?", "Thank you very much", "Good morning", "Where is the market?", "I am learning Kikuyu"];
 type LoadingState = "idle" | "translating" | "listening" | "transcribing" | "youtube" | "video";
 
 export function TranslationCard({ initialText = "" }: { initialText?: string }) {
@@ -167,252 +165,228 @@ export function TranslationCard({ initialText = "" }: { initialText?: string }) 
 
   const micLabel = loadingState === "listening" ? "Listening..." : loadingState === "transcribing" ? "Transcribing..." : "Voice Input";
 
+  const iconBtn =
+    "inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-35 dark:text-slate-400 dark:hover:bg-slate-700/60 dark:hover:text-white";
+
+  const speak = () => {
+    if (!translatedText) return;
+    if (localWav) {
+      const audio = new Audio(localWav);
+      audio.play().catch(() => {
+        window.location.href = `/speak?q=${encodeURIComponent(translatedText)}`;
+      });
+    } else {
+      window.location.href = `/speak?q=${encodeURIComponent(translatedText)}`;
+    }
+  };
+
   return (
-    <Card className="overflow-hidden bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200 dark:border-slate-800 shadow-2xl transition-all duration-300">
+    <section aria-label="Translator" className="w-full">
+      {/* Language bar */}
+      <div className="flex items-center gap-2 rounded-t-3xl border border-b-0 border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+        <div role="tablist" aria-label="Source language" className="flex flex-1 flex-wrap items-center gap-1">
+          {SOURCE_LANGUAGES.map((lang) => (
+            <button
+              key={lang}
+              role="tab"
+              aria-selected={sourceLang === lang}
+              onClick={() => { setSourceLang(lang); setIsSaved(false); }}
+              disabled={isBusy}
+              className={cn(
+                "relative h-11 rounded-full px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-50",
+                sourceLang === lang
+                  ? "bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-300"
+                  : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+              )}
+            >
+              {lang === "Auto-detect" ? "Detect language" : lang}
+            </button>
+          ))}
+        </div>
+        <ArrowRight size={18} className="hidden shrink-0 text-slate-400 sm:block" aria-hidden="true" />
+        <div className="hidden h-11 flex-1 items-center justify-end rounded-full bg-primary-100 px-4 text-sm font-semibold text-primary-700 dark:bg-primary-500/20 dark:text-primary-300 sm:flex sm:justify-center">
+          Gĩkũyũ
+        </div>
+      </div>
 
       {/* YouTube Input Panel */}
       {showYoutube && (
-        <div className="px-5 py-4 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-800 flex gap-3 items-center animate-in fade-in duration-200">
-          <Youtube size={18} className="text-red-500 shrink-0" />
+        <div className="flex items-center gap-3 border-x border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-900/60">
+          <Youtube size={18} className="shrink-0 text-red-500" aria-hidden="true" />
           <input
             type="url"
-            placeholder="Paste YouTube URL…"
+            placeholder="Paste a YouTube link…"
+            aria-label="YouTube URL"
             value={youtubeUrl}
             onChange={e => setYoutubeUrl(e.target.value)}
             onKeyDown={e => e.key === "Enter" && handleYoutubeTranscribe()}
             disabled={isBusy}
-            className="flex-1 bg-transparent outline-none text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600"
+            className="flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-white"
           />
-          <Button size="sm" onClick={handleYoutubeTranscribe} disabled={isBusy || !youtubeUrl.trim()} className="shrink-0 text-xs">
-            {loadingState === "youtube" ? <Loader2 size={14} className="animate-spin" /> : "Get Transcript"}
-          </Button>
-          <button onClick={() => setShowYoutube(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 text-xs font-bold">✕</button>
+          <button
+            onClick={handleYoutubeTranscribe}
+            disabled={isBusy || !youtubeUrl.trim()}
+            className="h-10 shrink-0 rounded-full bg-primary-600 px-4 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50"
+          >
+            {loadingState === "youtube" ? <Loader2 size={14} className="animate-spin" /> : "Get transcript"}
+          </button>
+          <button onClick={() => setShowYoutube(false)} aria-label="Close YouTube panel" className={iconBtn}>
+            <X size={16} />
+          </button>
         </div>
       )}
 
       {/* Error Banner */}
       {error && (
-        <div className="flex items-start gap-3 px-5 py-3 bg-red-50 dark:bg-red-950/40 border-b border-red-100 dark:border-red-900/50 text-red-700 dark:text-red-400 text-sm animate-in fade-in duration-200">
-          <AlertCircle size={16} className="mt-0.5 shrink-0" />
+        <div role="alert" className="flex items-start gap-3 border-x border-red-100 bg-red-50 px-5 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+          <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span className="flex-1">{error}</span>
-          <button onClick={clearError} className="text-red-400 hover:text-red-600 dark:hover:text-red-300 font-bold text-xs shrink-0">✕</button>
+          <button onClick={clearError} aria-label="Dismiss error" className="shrink-0 text-red-400 hover:text-red-600">
+            <X size={14} />
+          </button>
         </div>
       )}
 
-      <div className="flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800 relative">
-
-        {/* ── Source ── */}
-        <div className="flex-1 p-5 md:p-8 relative flex flex-col group transition-all">
-          <div className="flex flex-wrap gap-1 md:gap-2 mb-4 md:mb-6">
-            {SOURCE_LANGUAGES.map(lang => (
-              <button key={lang}
-                onClick={() => { setSourceLang(lang); setIsSaved(false); }}
-                disabled={isBusy}
-                className={cn(
-                  "px-4 py-2 rounded-full text-[10px] md:text-xs font-bold uppercase tracking-widest transition-all border",
-                  sourceLang === lang
-                    ? "bg-primary-600 text-white border-primary-600 shadow-md shadow-primary-500/20"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-transparent hover:border-slate-200 dark:hover:border-slate-700",
-                  isBusy && "opacity-50 cursor-not-allowed"
-                )}
-              >{lang}</button>
-            ))}
-          </div>
-
+      {/* Two panels */}
+      <div className="grid grid-cols-1 overflow-hidden rounded-b-3xl border border-slate-200 dark:border-slate-800 md:grid-cols-2">
+        {/* Source */}
+        <div className="relative flex min-h-[260px] flex-col bg-white p-5 dark:bg-slate-900 md:min-h-[320px] md:border-r md:border-slate-200 md:dark:border-slate-800">
           <textarea
-            className="w-full flex-1 resize-none bg-transparent outline-none text-slate-900 dark:text-white placeholder:text-slate-300 dark:placeholder:text-slate-700 text-xl md:text-2xl min-h-[180px] font-serif leading-relaxed selection:bg-primary-500/30 transition-colors"
+            aria-label="Text to translate"
+            maxLength={5000}
+            className="min-h-[170px] w-full flex-1 resize-none bg-transparent pr-10 text-2xl leading-snug text-slate-900 outline-none placeholder:text-slate-400 dark:text-white dark:placeholder:text-slate-600"
             placeholder={
-              loadingState === "transcribing" ? "Transcribing audio..." :
-              loadingState === "youtube"      ? "Fetching YouTube transcript..." :
-              "Type, paste, or speak text here..."
+              loadingState === "transcribing" ? "Transcribing audio…" :
+              loadingState === "youtube"      ? "Fetching YouTube transcript…" :
+              "Enter text"
             }
             value={sourceText}
             onChange={e => { setSourceText(e.target.value); setIsSaved(false); clearError(); setLocalWav(null); }}
+            onKeyDown={e => {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); handleTranslate(); }
+            }}
             disabled={isBusy}
           />
+          {sourceText && (
+            <button
+              onClick={() => { setSourceText(""); setTranslatedText(""); setLocalWav(null); setIsSaved(false); clearError(); }}
+              aria-label="Clear text"
+              className={cn(iconBtn, "absolute right-3 top-3")}
+            >
+              <X size={18} />
+            </button>
+          )}
 
-          <div className="flex items-center justify-between mt-6">
-            <div className="flex gap-1 md:gap-2">
-              <Button variant="ghost" size="icon" onClick={handleMicClick}
+          {!sourceText && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              {SUGGESTIONS.map((t) => (
+                <button
+                  key={t}
+                  onClick={() => { setSourceText(t); setIsSaved(false); clearError(); }}
+                  className="h-9 rounded-full border border-slate-200 px-4 text-sm text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-2 flex items-center justify-between">
+            <div className="flex items-center">
+              <button onClick={handleMicClick}
                 disabled={loadingState === "translating" || loadingState === "transcribing"}
-                title={micLabel}
-                className={cn("rounded-xl h-10 w-10 transition-all",
-                  isRecording ? "text-red-500 dark:text-red-400 bg-red-50 dark:bg-red-900/20 animate-pulse"
-                  : loadingState === "transcribing" ? "text-amber-500 dark:text-amber-400"
-                  : "text-slate-400 dark:text-slate-500 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20"
-                )}>
+                title={micLabel} aria-label={micLabel}
+                className={cn(iconBtn, isRecording && "animate-pulse bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400")}>
                 {loadingState === "transcribing" ? <Loader2 size={20} className="animate-spin" /> : isRecording ? <MicOff size={20} /> : <Mic size={20} />}
-              </Button>
-
-              <Button variant="ghost" size="icon" onClick={() => setShowYoutube(v => !v)}
-                disabled={isBusy} title="Transcribe from YouTube"
-                className={cn("rounded-xl h-10 w-10 transition-all",
-                  showYoutube ? "text-red-500 bg-red-50 dark:bg-red-900/20"
-                  : loadingState === "youtube" ? "text-red-500 animate-pulse"
-                  : "text-slate-400 dark:text-slate-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20"
-                )}>
+              </button>
+              <button onClick={() => setShowYoutube(v => !v)} disabled={isBusy}
+                title="Transcribe from YouTube" aria-label="Transcribe from YouTube"
+                className={cn(iconBtn, showYoutube && "bg-red-50 text-red-600 dark:bg-red-900/30")}>
                 {loadingState === "youtube" ? <Loader2 size={20} className="animate-spin" /> : <Youtube size={20} />}
-              </Button>
-
+              </button>
               <input ref={videoInputRef} type="file" accept="video/*,.mp4,.mov,.avi,.mkv,.webm" className="hidden"
                 onChange={e => { const f = e.target.files?.[0]; if (f) handleVideoUpload(f); }} />
-              <Button variant="ghost" size="icon" onClick={() => videoInputRef.current?.click()}
-                disabled={isBusy} title="Upload video to transcribe"
-                className={cn("rounded-xl h-10 w-10 transition-all",
-                  loadingState === "video" ? "text-primary-500 animate-pulse"
-                  : "text-slate-400 dark:text-slate-500 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20"
-                )}>
+              <button onClick={() => videoInputRef.current?.click()} disabled={isBusy}
+                title="Upload video to transcribe" aria-label="Upload video to transcribe" className={iconBtn}>
                 {loadingState === "video" ? <Loader2 size={20} className="animate-spin" /> : <Film size={20} />}
-              </Button>
-
-              <Button variant="ghost" size="icon" onClick={handleCopySource}
-                disabled={!sourceText.trim()} title="Copy source text"
-                className={cn("rounded-xl h-10 w-10 transition-all",
-                  copiedSource ? "text-green-500 dark:text-green-400" : "text-slate-400 dark:text-slate-500 hover:text-slate-900 dark:hover:text-slate-100",
-                  !sourceText.trim() && "opacity-40 cursor-not-allowed"
-                )}>
+              </button>
+              <button onClick={handleCopySource} disabled={!sourceText.trim()}
+                title="Copy source text" aria-label="Copy source text"
+                className={cn(iconBtn, copiedSource && "text-green-600")}>
                 {copiedSource ? <CheckCircle2 size={18} /> : <Copy size={18} />}
-              </Button>
+              </button>
             </div>
-            <p className="text-[10px] font-bold text-slate-300 dark:text-slate-700 uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">
-              {sourceText.length} / 5000
-            </p>
+            <p className="text-xs tabular-nums text-slate-400">{sourceText.length} / 5000</p>
           </div>
         </div>
 
-        {/* ── Translation output ── */}
-        <div className="flex-1 p-5 md:p-8 bg-slate-50/30 dark:bg-slate-950/30 relative flex flex-col group/result transition-all">
-          <div className="flex items-center justify-between mb-4 md:mb-6">
-            <div className="text-[10px] md:text-xs font-bold text-primary-600 dark:text-primary-400 px-4 py-2 rounded-full border border-primary-100 dark:border-primary-800/50 bg-primary-50/50 dark:bg-primary-900/20 uppercase tracking-widest">
-              Target: {targetLang}
-            </div>
-          </div>
-
-          <div className="flex-1 text-xl md:text-2xl text-slate-900 dark:text-white min-h-[180px] font-serif leading-relaxed transition-colors">
+        {/* Translation */}
+        <div className="relative flex min-h-[260px] flex-col bg-slate-50 p-5 dark:bg-slate-950/60 md:min-h-[320px]">
+          <div
+            aria-live="polite"
+            className="min-h-[170px] flex-1 text-2xl leading-snug text-slate-900 dark:text-white"
+          >
             {loadingState === "translating" ? (
-              <div className="flex items-center gap-3 text-slate-400 dark:text-slate-600">
-                <Loader2 size={22} className="animate-spin text-primary-500 shrink-0" />
-                <span className="text-base font-sans">Translating...</span>
+              <div className="flex items-center gap-3 text-slate-400">
+                <Loader2 size={22} className="shrink-0 animate-spin text-primary-500" aria-hidden="true" />
+                <span className="text-base">Translating…</span>
               </div>
             ) : translatedText ? (
-              <p className="animate-in fade-in duration-500">{translatedText}</p>
+              <p>{translatedText}</p>
             ) : (
-              <div className="text-slate-300 dark:text-slate-700 transition-colors">
-                <span className="font-medium text-slate-400 dark:text-slate-600">Wĩ mwega?</span>
-                <span className="block text-sm mt-1">How are you?</span>
-              </div>
+              <p className="text-slate-400 dark:text-slate-600">Translation</p>
             )}
           </div>
 
-          <div className="flex items-center justify-between mt-6">
-            <div className="flex gap-1 md:gap-2">
-            </div>
-
-            <div className="flex gap-1">
-              <Button variant="ghost" size="icon" disabled title="Translation history (coming soon)"
-                className="rounded-xl h-10 w-10 text-slate-400 dark:text-slate-500 transition-all">
-                <History size={18} />
-              </Button>
-              <Button variant="ghost" size="icon" onClick={handleSave}
-                disabled={!translatedText || isSaved} title={isSaved ? "Phrase saved!" : "Save phrase"}
-                className={cn("rounded-xl h-10 w-10 transition-all",
-                  isSaved ? "text-primary-600 dark:text-primary-400" : "text-slate-400 dark:text-slate-500 hover:text-slate-900 dark:hover:text-slate-100",
-                  !translatedText && "opacity-40 cursor-not-allowed"
-                )}>
-                <Bookmark size={18} className={isSaved ? "fill-current" : ""} />
-              </Button>
-              <Button variant="ghost" size="icon"
-                onClick={() => { if (translatedText && navigator.share) navigator.share({ title: "Gikuyu Translation", text: translatedText }); }}
-                disabled={!translatedText} title="Share translation"
-                className={cn("rounded-xl h-10 w-10 text-slate-400 dark:text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 transition-all",
-                  !translatedText && "opacity-40 cursor-not-allowed"
-                )}>
-                <Share2 size={18} />
-              </Button>
-              <Button variant="ghost" size="icon" onClick={handleCopyTarget}
-                disabled={!translatedText} title="Copy translation"
-                className={cn("rounded-xl h-10 w-10 transition-all",
-                  copiedTarget ? "text-green-500 dark:text-green-400" : "text-slate-400 dark:text-slate-500 hover:text-slate-900 dark:hover:text-slate-100",
-                  !translatedText && "opacity-40 cursor-not-allowed"
-                )}>
+          <div className="mt-2 flex items-center justify-between">
+            <div className="flex items-center">
+              <button onClick={speak} disabled={!translatedText}
+                title={localWav ? "Play audio" : "Listen"} aria-label={localWav ? "Play audio" : "Listen"}
+                className={iconBtn}>
+                <Volume2 size={20} />
+              </button>
+              <button onClick={handleCopyTarget} disabled={!translatedText}
+                title="Copy translation" aria-label="Copy translation"
+                className={cn(iconBtn, copiedTarget && "text-green-600")}>
                 {copiedTarget ? <CheckCircle2 size={18} /> : <Copy size={18} />}
-              </Button>
+              </button>
+              <button
+                onClick={() => { if (translatedText && navigator.share) navigator.share({ title: "Gikuyu Translation", text: translatedText }); }}
+                disabled={!translatedText} title="Share translation" aria-label="Share translation" className={iconBtn}>
+                <Share2 size={18} />
+              </button>
             </div>
+            <button onClick={handleSave} disabled={!translatedText || isSaved}
+              title={isSaved ? "Phrase saved" : "Save phrase"} aria-label={isSaved ? "Phrase saved" : "Save phrase"}
+              className={cn(iconBtn, isSaved && "text-primary-600 dark:text-primary-400")}>
+              <Bookmark size={18} className={isSaved ? "fill-current" : ""} />
+            </button>
           </div>
         </div>
-
       </div>
 
-      {/* ── Bottom Action Bar ── */}
-      <div className="p-5 md:p-6 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900/50 flex flex-col sm:flex-row items-center justify-between gap-4 transition-colors">
-        <div className="text-xs text-slate-400 dark:text-slate-600 font-medium">
+      {/* Status + Translate */}
+      <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+        <div className="min-h-[20px] text-sm text-slate-500" aria-live="polite">
           {loadingState === "listening" && (
-            <span className="flex items-center gap-2 text-red-500 dark:text-red-400 animate-pulse">
-              <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />
-              Recording… Click the mic again to stop.
+            <span className="flex items-center gap-2 text-red-600 dark:text-red-400">
+              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-red-500" />
+              Recording… tap the mic again to stop.
             </span>
           )}
-          {loadingState === "transcribing" && (
-            <span className="flex items-center gap-2 text-amber-500 dark:text-amber-400">
-              <Loader2 size={13} className="animate-spin" /> Transcribing audio…
-            </span>
-          )}
-          {loadingState === "youtube" && (
-            <span className="flex items-center gap-2 text-red-500 dark:text-red-400">
-              <Loader2 size={13} className="animate-spin" /> Fetching YouTube transcript…
-            </span>
-          )}
-          {loadingState === "video" && (
-            <span className="flex items-center gap-2 text-primary-500 dark:text-primary-400">
-              <Loader2 size={13} className="animate-spin" /> Extracting audio from video…
-            </span>
-          )}
+          {loadingState === "transcribing" && <span className="flex items-center gap-2"><Loader2 size={13} className="animate-spin" /> Transcribing audio…</span>}
+          {loadingState === "youtube" && <span className="flex items-center gap-2"><Loader2 size={13} className="animate-spin" /> Fetching YouTube transcript…</span>}
+          {loadingState === "video" && <span className="flex items-center gap-2"><Loader2 size={13} className="animate-spin" /> Extracting audio from video…</span>}
+          {loadingState === "idle" && sourceText.trim() && <span className="hidden sm:inline">Press Ctrl + Enter to translate</span>}
         </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => {
-              if (!translatedText) return;
-              if (localWav) {
-                // Play local WAV directly
-                const audio = new Audio(localWav);
-                audio.play().catch(() => {
-                  // Fallback to speak page if WAV fails
-                  window.location.href = `/speak?q=${encodeURIComponent(translatedText)}`;
-                });
-              } else {
-                // No local WAV — go to speak page for MMS/OpenVoice
-                window.location.href = `/speak?q=${encodeURIComponent(translatedText)}`;
-              }
-            }}
-            disabled={!translatedText}
-            title={localWav ? "Play local audio" : "Speak via TTS"}
-            className={cn(
-              "inline-flex items-center gap-2 px-5 h-12 rounded-xl text-sm font-semibold border transition-all",
-              translatedText
-                ? "bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 border-primary-200 dark:border-primary-800/50 hover:bg-primary-100 dark:hover:bg-primary-900/40"
-                : "text-slate-300 dark:text-slate-700 border-slate-100 dark:border-slate-800 opacity-40 cursor-not-allowed"
-            )}
-          >
-            <Volume2 size={15} />
-            {localWav ? "Play" : "Speak"}
-          </button>
-
-          <Button
-            onClick={handleTranslate}
-            disabled={isBusy || !sourceText.trim()}
-            className={cn(
-              "w-full sm:w-auto px-10 h-12 text-sm font-bold uppercase tracking-widest shadow-xl shadow-primary-500/20 dark:shadow-primary-900/20 transition-all hover:scale-[1.02] active:scale-[0.98]",
-              (isBusy || !sourceText.trim()) && "opacity-60 cursor-not-allowed hover:scale-100"
-            )}
-          >
-            {loadingState === "translating"
-              ? <><Loader2 size={16} className="animate-spin mr-2 inline" />Translating…</>
-              : "Translate"
-            }
-          </Button>
-        </div>
+        <button
+          onClick={handleTranslate}
+          disabled={isBusy || !sourceText.trim()}
+          className="h-12 w-full rounded-full bg-primary-600 px-10 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+        >
+          {loadingState === "translating" ? <><Loader2 size={16} className="mr-2 inline animate-spin" />Translating…</> : "Translate"}
+        </button>
       </div>
-    </Card>
+    </section>
   );
 }
