@@ -4,7 +4,7 @@ import { promisify } from 'util';
 import fs from 'fs';
 import path from 'path';
 
-export const maxDuration = 800; // 13 min — long videos need more time
+export const maxDuration = 300; // Hobby plan cap is 300s
 
 const execAsync = promisify(exec);
 const TEMP_DIR = path.join(process.cwd(), 'temp');
