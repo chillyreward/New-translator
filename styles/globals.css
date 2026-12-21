@@ -3,24 +3,24 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-primary-50: #eef5ef;
-  --color-primary-100: #d8e8dc;
-  --color-primary-200: #b3d1bb;
-  --color-primary-300: #84b595;
-  --color-primary-400: #4f9468;
-  --color-primary-500: #2f7d4f;
-  --color-primary-600: #256841;
-  --color-primary-700: #1d5434;
-  --color-primary-800: #164028;
-  --color-primary-900: #0e3b2c;
-  --color-background: #edf2ea;
-  --color-highland: #0e3b2c;
-  --color-tea: #2f7d4f;
-  --color-mist: #edf2ea;
-  --color-chalk: #fafbf7;
-  --color-murram: #c2451e;
-  --color-murram-dark: #a53716;
-  --color-ink: #14201a;
+  --color-primary-50: #e9f4f3;
+  --color-primary-100: #cfe6e5;
+  --color-primary-200: #a3cfd0;
+  --color-primary-300: #6eb3b6;
+  --color-primary-400: #3d9599;
+  --color-primary-500: #168088;
+  --color-primary-600: #106a72;
+  --color-primary-700: #0d5860;
+  --color-primary-800: #0b4a52;
+  --color-primary-900: #08373d;
+  --color-background: #e6f0ef;
+  --color-petrol: #0b4a52;
+  --color-lagoon: #168088;
+  --color-mist: #e6f0ef;
+  --color-chalk: #f8fbfa;
+  --color-bougain: #c8286b;
+  --color-bougain-dark: #a81f58;
+  --color-ink: #112326;
 
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
   --font-serif: 'Literata Variable', Georgia, serif;
@@ -30,8 +30,8 @@
   body {
     @apply bg-chalk text-ink antialiased;
   }
-  ::selection { background: #2f7d4f; color: #fff; }
-  :focus-visible { outline: 3px solid #c2451e; outline-offset: 2px; }
+  ::selection { background: #168088; color: #fff; }
+  :focus-visible { outline: 3px solid #c8286b; outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }

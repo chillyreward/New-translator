@@ -17,7 +17,7 @@ const LABEL: Record<Dir, string> = { en: "English", sw: "Kiswahili", gk: "Gĩkũ
 const LANG_ATTR: Record<Dir, string> = { en: "en", sw: "sw", gk: "ki" };
 
 const iconBtn =
-  "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-highland/10 hover:text-highland disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white";
+  "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-petrol/10 hover:text-petrol disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white";
 
 export function Translator({ initialText = "" }: { initialText?: string }) {
   const { addSavedPhrase } = useStore();
@@ -214,11 +214,11 @@ export function Translator({ initialText = "" }: { initialText?: string }) {
         {/* Source */}
         <section
           aria-label="Text to translate"
-          className="flex flex-col rounded-2xl border border-highland/15 bg-white shadow-[0_1px_0_rgba(14,59,44,.06)] focus-within:border-tea focus-within:ring-2 focus-within:ring-tea/30 dark:border-white/10 dark:bg-slate-900"
+          className="flex flex-col rounded-2xl border border-petrol/15 bg-white shadow-[0_1px_0_rgba(11,74,82,.06)] focus-within:border-lagoon focus-within:ring-2 focus-within:ring-lagoon/30 dark:border-white/10 dark:bg-slate-900"
         >
-          <div className="flex min-h-14 items-center gap-1 border-b border-highland/10 px-3 dark:border-white/10">
+          <div className="flex min-h-14 items-center gap-1 border-b border-petrol/10 px-3 dark:border-white/10">
             {dir === "gk" ? (
-              <span className="px-3 text-sm font-semibold text-highland dark:text-slate-100">Gĩkũyũ</span>
+              <span className="px-3 text-sm font-semibold text-petrol dark:text-slate-100">Gĩkũyũ</span>
             ) : (
               <div role="radiogroup" aria-label="Translate from" className="flex gap-1">
                 {(["en", "sw"] as const).map((d) => (
@@ -229,7 +229,7 @@ export function Translator({ initialText = "" }: { initialText?: string }) {
                     onClick={() => pickSource(d)}
                     className={cn(
                       "h-11 rounded-full px-4 text-sm font-semibold transition-colors",
-                      dir === d ? "bg-highland text-white dark:bg-tea" : "text-slate-600 hover:bg-highland/10 dark:text-slate-300 dark:hover:bg-white/10"
+                      dir === d ? "bg-petrol text-white dark:bg-lagoon" : "text-slate-600 hover:bg-petrol/10 dark:text-slate-300 dark:hover:bg-white/10"
                     )}
                   >
                     {LABEL[d]}
@@ -251,7 +251,7 @@ export function Translator({ initialText = "" }: { initialText?: string }) {
             style={{ outline: "none" }}
           />
           <div className="flex min-h-14 items-center gap-1 px-3 pb-2">
-            <button onClick={mic} disabled={transcribing} className={cn(iconBtn, recording && "bg-murram/15 text-murram")} aria-label={recording ? "Stop recording" : "Speak instead of typing"} aria-pressed={recording}>
+            <button onClick={mic} disabled={transcribing} className={cn(iconBtn, recording && "bg-bougain/15 text-bougain")} aria-label={recording ? "Stop recording" : "Speak instead of typing"} aria-pressed={recording}>
               {transcribing ? <Loader2 size={20} className="animate-spin" /> : recording ? <Square size={18} fill="currentColor" /> : <Mic size={20} />}
             </button>
             {text && (
@@ -265,7 +265,7 @@ export function Translator({ initialText = "" }: { initialText?: string }) {
         <div className="flex items-center justify-center">
           <button
             onClick={swap}
-            className="flex h-12 w-12 items-center justify-center rounded-full border border-highland/20 bg-white text-highland shadow-sm transition-colors hover:bg-highland hover:text-white dark:border-white/15 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-tea"
+            className="flex h-12 w-12 items-center justify-center rounded-full border border-petrol/20 bg-white text-petrol shadow-sm transition-colors hover:bg-petrol hover:text-white dark:border-white/15 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-lagoon"
             aria-label={`Swap direction. Now ${LABEL[dir]} to ${LABEL[target]}`}
           >
             <ArrowLeftRight size={20} className="rotate-90 md:rotate-0" />
@@ -275,12 +275,12 @@ export function Translator({ initialText = "" }: { initialText?: string }) {
         {/* Output */}
         <section
           aria-label="Translation"
-          className="relative flex flex-col overflow-hidden rounded-2xl border border-highland/15 bg-highland text-chalk shadow-[0_1px_0_rgba(14,59,44,.06)] dark:border-white/10 dark:bg-[#0b2d22]"
+          className="relative flex flex-col overflow-hidden rounded-2xl border border-petrol/15 bg-petrol text-chalk shadow-[0_1px_0_rgba(11,74,82,.06)] dark:border-white/10 dark:bg-[#083a41]"
         >
           <div className="flex min-h-14 items-center border-b border-white/10 px-5">
             <span className="text-sm font-semibold text-white/90">{LABEL[target]}</span>
           </div>
-          {working && <div className="translator-bar absolute left-0 top-14 h-0.5 w-1/3 bg-[#e8683f]" aria-hidden="true" />}
+          {working && <div className="translator-bar absolute left-0 top-14 h-0.5 w-1/3 bg-[#ff6fa5]" aria-hidden="true" />}
           <div aria-live="polite" lang={LANG_ATTR[target]} className="min-h-[200px] flex-1 p-5 md:min-h-[300px]">
             {out ? (
               <p className={cn("text-2xl leading-snug text-white md:text-[1.9rem]", target === "gk" && "font-serif")}>{out}</p>
@@ -298,7 +298,7 @@ export function Translator({ initialText = "" }: { initialText?: string }) {
             <button
               onClick={listen}
               disabled={!out || dir === "gk"}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-murram px-5 text-sm font-semibold text-white transition-colors hover:bg-murram-dark disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/50"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-bougain px-5 text-sm font-semibold text-white transition-colors hover:bg-bougain-dark disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/50"
               aria-label={speak === "idle" ? "Listen to the translation" : "Stop audio"}
             >
               {speak === "loading" ? <Loader2 size={18} className="animate-spin" /> : speak === "playing" ? <Square size={16} fill="currentColor" /> : <Volume2 size={18} />}
@@ -318,7 +318,7 @@ export function Translator({ initialText = "" }: { initialText?: string }) {
       </div>
 
       {error && (
-        <p role="alert" className="mt-4 rounded-xl border border-murram/30 bg-murram/10 px-4 py-3 text-sm text-murram-dark dark:text-[#ffb59f]">{error}</p>
+        <p role="alert" className="mt-4 rounded-xl border border-bougain/30 bg-bougain/10 px-4 py-3 text-sm text-bougain-dark dark:text-[#ffb3d1]">{error}</p>
       )}
 
       {/* Try + recent */}
@@ -330,7 +330,7 @@ export function Translator({ initialText = "" }: { initialText?: string }) {
               <button
                 key={t}
                 onClick={() => { if (dir === "gk") { setDir(lastSrc); } setText(t); }}
-                className="min-h-11 rounded-full border border-highland/20 bg-white px-4 text-sm font-medium text-highland transition-colors hover:border-tea hover:bg-tea hover:text-white dark:border-white/15 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-tea"
+                className="min-h-11 rounded-full border border-petrol/20 bg-white px-4 text-sm font-medium text-petrol transition-colors hover:border-lagoon hover:bg-lagoon hover:text-white dark:border-white/15 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-lagoon"
               >
                 {t}
               </button>
@@ -340,7 +340,7 @@ export function Translator({ initialText = "" }: { initialText?: string }) {
         {recent.length > 0 && (
           <div>
             <h2 className="mb-3 text-sm font-semibold text-slate-600 dark:text-slate-300">Recent</h2>
-            <ul className="divide-y divide-highland/10 overflow-hidden rounded-2xl border border-highland/15 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-slate-900">
+            <ul className="divide-y divide-petrol/10 overflow-hidden rounded-2xl border border-petrol/15 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-slate-900">
               {recent.map((r) => (
                 <li key={`${r.dir}:${r.src}`}>
                   <button
@@ -348,7 +348,7 @@ export function Translator({ initialText = "" }: { initialText?: string }) {
                     className="flex min-h-12 w-full items-baseline gap-3 px-4 py-2 text-left transition-colors hover:bg-mist dark:hover:bg-white/5"
                   >
                     <span className="min-w-0 flex-1 truncate text-sm text-slate-700 dark:text-slate-200">{r.src}</span>
-                    <span lang={r.dir === "gk" ? "en" : "ki"} className={cn("min-w-0 flex-1 truncate text-sm font-medium text-highland dark:text-slate-50", r.dir !== "gk" && "font-serif")}>{r.out}</span>
+                    <span lang={r.dir === "gk" ? "en" : "ki"} className={cn("min-w-0 flex-1 truncate text-sm font-medium text-petrol dark:text-slate-50", r.dir !== "gk" && "font-serif")}>{r.out}</span>
                   </button>
                 </li>
               ))}
