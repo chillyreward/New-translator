@@ -138,7 +138,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         translation: gemmaResult,
         source: 'gemma',
-        wav: localMatch?.wav ?? null,
+        wav: null,
       });
     }
 
@@ -158,7 +158,7 @@ export async function POST(request: Request) {
     }
 
     setCached(cacheKey, result);
-    return NextResponse.json({ translation: result, source: 'gpt-4o', wav: localMatch?.wav ?? null });
+    return NextResponse.json({ translation: result, source: 'gpt-4o', wav: null });
 
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Unknown server error' }, { status: 500 });
