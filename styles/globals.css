@@ -1,25 +1,39 @@
 @import "tailwindcss";
 
-@theme {
-  --color-primary-50: #e8f0fe;
-  --color-primary-100: #d2e3fc;
-  --color-primary-200: #aecbfa;
-  --color-primary-300: #8ab4f8;
-  --color-primary-400: #669df6;
-  --color-primary-500: #1a73e8;
-  --color-primary-600: #1a73e8;
-  --color-primary-700: #1967d2;
-  --color-primary-800: #185abc;
-  --color-primary-900: #174ea6;
-  --color-background: #f8f9fa;
+@custom-variant dark (&:where(.dark, .dark *));
 
-  --font-sans: var(--font-plus-jakarta-sans), sans-serif;
-  --font-serif: var(--font-noto-serif), serif;
+@theme {
+  --color-primary-50: #eef5ef;
+  --color-primary-100: #d8e8dc;
+  --color-primary-200: #b3d1bb;
+  --color-primary-300: #84b595;
+  --color-primary-400: #4f9468;
+  --color-primary-500: #2f7d4f;
+  --color-primary-600: #256841;
+  --color-primary-700: #1d5434;
+  --color-primary-800: #164028;
+  --color-primary-900: #0e3b2c;
+  --color-background: #edf2ea;
+  --color-highland: #0e3b2c;
+  --color-tea: #2f7d4f;
+  --color-mist: #edf2ea;
+  --color-chalk: #fafbf7;
+  --color-murram: #c2451e;
+  --color-murram-dark: #a53716;
+  --color-ink: #14201a;
+
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --font-serif: 'Literata Variable', Georgia, serif;
 }
 
 @layer base {
   body {
-    @apply bg-white text-slate-900 antialiased;
+    @apply bg-chalk text-ink antialiased;
+  }
+  ::selection { background: #2f7d4f; color: #fff; }
+  :focus-visible { outline: 3px solid #c2451e; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 }
 
@@ -51,3 +65,9 @@
     scrollbar-width: none;
   }
 }
+
+@keyframes translator-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.translator-bar { animation: translator-slide 1.1s ease-in-out infinite; }

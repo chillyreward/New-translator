@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Wordmark } from "./Wordmark";
 import { Languages, Bookmark, Trash2, Volume2, Youtube } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { APP_NAME } from "@/lib/constants";
@@ -44,12 +45,7 @@ export function Sidebar() {
     <aside className="w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hidden md:flex flex-col h-screen sticky top-0 transition-colors">
       {/* Logo */}
       <div className="p-6 shrink-0">
-        <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-80">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary-600 to-primary-500 text-white shadow-sm">
-            <Languages size={18} />
-          </div>
-          <span className="text-xl font-bold font-serif text-slate-900 dark:text-slate-50 tracking-tight">{APP_NAME}</span>
-        </Link>
+        <Wordmark />
       </div>
 
       {/* Nav */}

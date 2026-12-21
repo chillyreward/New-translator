@@ -99,6 +99,16 @@ async function translateWithGemma(text: string, sourceLang: string): Promise<str
   }
 }
 
+async function translateToEnglish(text: string, apiKey: string): Promise<string> {
+  const system = `${KIKUYU_GUIDE}
+
+TASK: Translate the given Kikuyu (Gĩkũyũ) text into clear, natural English.
+- Keep the register (casual stays casual)
+- Keep names and places as they are
+- Return ONLY the English translation. No explanations.`;
+  return callOpenAI(system, text, apiKey);
+}
+
 function isQuestion(text: string): boolean {
   const t = text.trim().toLowerCase();
   return t.endsWith('?') ||
@@ -107,11 +117,24 @@ function isQuestion(text: string): boolean {
 
 export async function POST(request: Request) {
   try {
-    const { text, sourceLang, mode } = await request.json();
+    const { text, sourceLang, mode, direction } = await request.json();
     const apiKey = process.env.OPENAI_API_KEY;
 
     if (!text?.trim()) {
       return NextResponse.json({ error: 'Text is required.' }, { status: 400 });
+    }
+
+    // 0. Reverse direction (Gĩkũyũ → English) is handled by GPT-4o only
+    if (direction === 'gk-en') {
+      if (!apiKey) {
+        return NextResponse.json({ error: 'Gĩkũyũ to English needs OPENAI_API_KEY to be set.' }, { status: 503 });
+      }
+      const rKey = `gk-en:${text}`;
+      const rCached = getCached(rKey);
+      if (rCached) return NextResponse.json({ translation: rCached, cached: true, source: 'gpt-4o' });
+      const en = await translateToEnglish(text.trim(), apiKey);
+      setCached(rKey, en);
+      return NextResponse.json({ translation: en, source: 'gpt-4o', wav: null });
     }
 
     // 1. Check local library FIRST — if match found, return local translation + WAV instantly

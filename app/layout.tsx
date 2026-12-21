@@ -1,21 +1,10 @@
-import type { Metadata } from "next";
-import { Noto_Serif, Plus_Jakarta_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/hanken-grotesk";
+import "@fontsource-variable/literata";
 import "@/styles/globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { StoreProvider } from "@/lib/store";
 import { APP_NAME } from "@/lib/constants";
-
-const notoSerif = Noto_Serif({
-  subsets: ["latin"],
-  variable: "--font-noto-serif",
-  weight: ["400", "500", "600", "700"],
-});
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-plus-jakarta-sans",
-  weight: ["300", "400", "500", "600", "700"],
-});
 
 export const metadata: Metadata = {
   title: "Jambo TV — AI Kikuyu Model",
@@ -43,11 +32,6 @@ export const metadata: Metadata = {
     title: "Jambo TV — AI Kikuyu Model",
     description: "AI-powered Kikuyu language tools by Jambo TV.",
   },
-  icons: {
-    icon: "/icon.png",
-    shortcut: "/icon.png",
-    apple: "/icon.png",
-  },
   robots: {
     index: true,
     follow: true,
@@ -58,6 +42,8 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = { themeColor: "#0e3b2c" };
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -66,9 +52,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${notoSerif.variable} ${plusJakartaSans.variable} font-sans text-slate-900 bg-white dark:bg-slate-950 dark:text-slate-50 transition-colors`}
+        className="font-sans text-ink bg-chalk dark:bg-slate-950 dark:text-slate-50 transition-colors"
       >
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <StoreProvider>
             {children}
           </StoreProvider>
